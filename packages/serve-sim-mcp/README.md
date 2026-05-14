@@ -12,10 +12,14 @@ MCP server that exposes [`serve-sim`](../serve-sim) as agent-callable tools, so 
 
 ## Install / run
 
-Requires a working `serve-sim` CLI on PATH (or set `SERVE_SIM_BIN`), and `xcrun simctl` (i.e. macOS + Xcode CLT). Node.js 18+.
+Requires macOS with Xcode command-line tools (`xcrun simctl`) and Node.js 18+.
+`serve-sim` itself is pulled in as a dependency — no separate install needed.
+
+### Claude Code / Claude Desktop / Cursor
+
+Drop this into your client's MCP config (`.mcp.json` for Claude Code):
 
 ```jsonc
-// .mcp.json (Claude Code) — or equivalent client config
 {
   "mcpServers": {
     "serve-sim": {
@@ -24,6 +28,15 @@ Requires a working `serve-sim` CLI on PATH (or set `SERVE_SIM_BIN`), and `xcrun 
     }
   }
 }
+```
+
+That's it — first run downloads the package, subsequent runs are cached. Restart the client so it picks up the new server.
+
+### Manual / global install
+
+```sh
+npm install -g @asagakosho/serve-sim-mcp
+serve-sim-mcp   # speaks MCP over stdio
 ```
 
 ## Tools

@@ -1,13 +1,42 @@
 import { execa, ExecaError } from "execa";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve as resolvePath } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export type Result<T = void> =
   | { ok: true; value: T }
   | { ok: false; error: string };
 
-const SERVE_SIM_BIN = process.env.SERVE_SIM_BIN ?? "serve-sim";
+function resolveServeSimBin(): string {
+  if (process.env.SERVE_SIM_BIN) return process.env.SERVE_SIM_BIN;
+  // Walk up from this file looking for `node_modules/serve-sim/package.json`.
+  // Necessary because serve-sim's `exports` field hides package.json from
+  // require.resolve(), and we want to work without serve-sim on PATH.
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 16; i++) {
+    const candidate = join(dir, "node_modules", "serve-sim", "package.json");
+    if (existsSync(candidate)) {
+      try {
+        const pkg = JSON.parse(readFileSync(candidate, "utf8")) as {
+          bin?: string | Record<string, string>;
+        };
+        const binRel =
+          typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.["serve-sim"];
+        if (binRel) return resolvePath(dirname(candidate), binRel);
+      } catch {
+        // ignore and keep walking
+      }
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return "serve-sim";
+}
+
+const SERVE_SIM_BIN = resolveServeSimBin();
 
 async function run(
   bin: string,

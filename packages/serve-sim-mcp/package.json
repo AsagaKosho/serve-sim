@@ -20,11 +20,13 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.4",
     "execa": "^9.5.2",
+    "serve-sim": "^0.1.28",
     "zod": "^3.23.8"
   },
   "devDependencies": {
