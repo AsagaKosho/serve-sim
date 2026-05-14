@@ -26,6 +26,55 @@ async function run(
 
 const udidArgs = (udid?: string) => (udid ? ["-d", udid] : []);
 
+const NO_SERVER_PATTERN = /No serve-sim server running/i;
+
+async function isServerRunning(): Promise<boolean> {
+  const r = await run(SERVE_SIM_BIN, ["--list"]);
+  if (!r.ok) return false;
+  const out = r.value.stdout.trim();
+  if (!out) return false;
+  for (const line of out.split("\n")) {
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed.running) return true;
+    } catch {
+      // ignore non-JSON lines
+    }
+  }
+  return false;
+}
+
+export async function startServer(
+  devices: string[] = [],
+): Promise<Result<unknown>> {
+  const r = await run(SERVE_SIM_BIN, ["--detach", ...devices]);
+  if (!r.ok) return r;
+  try {
+    const lines = r.value.stdout.trim().split("\n").filter(Boolean);
+    const parsed = lines.map((l) => JSON.parse(l));
+    return { ok: true, value: parsed.length === 1 ? parsed[0] : parsed };
+  } catch {
+    return { ok: true, value: r.value.stdout };
+  }
+}
+
+export async function stopServer(device?: string): Promise<Result> {
+  const args = ["--kill"];
+  if (device) args.push(device);
+  const r = await run(SERVE_SIM_BIN, args);
+  return r.ok ? { ok: true, value: undefined } : r;
+}
+
+async function runOp(args: string[]): Promise<Result> {
+  let r = await run(SERVE_SIM_BIN, args);
+  if (!r.ok && NO_SERVER_PATTERN.test(r.error)) {
+    const start = await startServer();
+    if (!start.ok) return start;
+    r = await run(SERVE_SIM_BIN, args);
+  }
+  return r.ok ? { ok: true, value: undefined } : r;
+}
+
 export async function listBootedDevices(): Promise<
   Result<Array<{ udid: string; name: string; runtime: string }>>
 > {
@@ -77,8 +126,7 @@ export async function tap(
       error: `tap coords must be normalized 0..1, got x=${x} y=${y}`,
     };
   }
-  const r = await run(SERVE_SIM_BIN, ["tap", String(x), String(y), ...udidArgs(udid)]);
-  return r.ok ? { ok: true, value: undefined } : r;
+  return runOp(["tap", String(x), String(y), ...udidArgs(udid)]);
 }
 
 export async function swipe(
@@ -103,11 +151,7 @@ export async function swipe(
     }),
     { type: "end", x: x2, y: y2 },
   ];
-  const r = await run(SERVE_SIM_BIN, [
-    "gesture",
-    JSON.stringify(json),
-    ...udidArgs(udid),
-  ]);
+  const r = await runOp(["gesture", JSON.stringify(json), ...udidArgs(udid)]);
   if (!r.ok) return r;
   if (durationMs > 0) await new Promise((res) => setTimeout(res, durationMs));
   return { ok: true, value: undefined };
@@ -123,8 +167,7 @@ export type ButtonName =
   | "volume-down";
 
 export async function button(name: ButtonName, udid?: string): Promise<Result> {
-  const r = await run(SERVE_SIM_BIN, ["button", name, ...udidArgs(udid)]);
-  return r.ok ? { ok: true, value: undefined } : r;
+  return runOp(["button", name, ...udidArgs(udid)]);
 }
 
 export type Orientation =
@@ -134,8 +177,7 @@ export type Orientation =
   | "landscape_right";
 
 export async function rotate(o: Orientation, udid?: string): Promise<Result> {
-  const r = await run(SERVE_SIM_BIN, ["rotate", o, ...udidArgs(udid)]);
-  return r.ok ? { ok: true, value: undefined } : r;
+  return runOp(["rotate", o, ...udidArgs(udid)]);
 }
 
 export async function openUrl(url: string, udid?: string): Promise<Result> {
@@ -145,11 +187,12 @@ export async function openUrl(url: string, udid?: string): Promise<Result> {
 }
 
 export async function memoryWarning(udid?: string): Promise<Result> {
-  const r = await run(SERVE_SIM_BIN, ["memory-warning", ...udidArgs(udid)]);
-  return r.ok ? { ok: true, value: undefined } : r;
+  return runOp(["memory-warning", ...udidArgs(udid)]);
 }
 
 export async function listStreams(): Promise<Result<string>> {
   const r = await run(SERVE_SIM_BIN, ["--list"]);
   return r.ok ? { ok: true, value: r.value.stdout } : r;
 }
+
+export { isServerRunning };

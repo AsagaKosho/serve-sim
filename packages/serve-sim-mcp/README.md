@@ -38,7 +38,10 @@ Requires a working `serve-sim` CLI on PATH (or set `SERVE_SIM_BIN`), and `xcrun 
 | `sim_rotate` | Rotate to portrait / landscape variants |
 | `sim_open_url` | Open URL or deep link (wraps `simctl openurl`) |
 | `sim_memory_warning` | Trigger a low-memory warning |
-| `sim_list_streams` | Show currently running serve-sim helpers |
+| `sim_serve_start` | Start the serve-sim helper (`--detach`). Optional — operation tools auto-start if needed. |
+| `sim_serve_stop` | Kill the serve-sim helper(s) |
+| `sim_serve_status` | `{ running: bool }` |
+| `sim_list_streams` | Raw `serve-sim --list` output |
 
 All tools accept an optional `udid` — omit when only one simulator is booted.
 

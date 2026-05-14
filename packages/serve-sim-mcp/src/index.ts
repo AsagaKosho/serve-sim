@@ -4,12 +4,15 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import {
   button,
+  isServerRunning,
   listBootedDevices,
   listStreams,
   memoryWarning,
   openUrl,
   rotate,
   screenshot,
+  startServer,
+  stopServer,
   swipe,
   tap,
   type ButtonName,
@@ -188,6 +191,58 @@ server.registerTool(
     const r = await memoryWarning(udid);
     return r.ok ? okText("memory warning sent") : errText(r.error);
   },
+);
+
+server.registerTool(
+  "sim_serve_start",
+  {
+    title: "Start serve-sim helper",
+    description:
+      "Start the serve-sim helper in detached mode. Required before sim_tap / sim_swipe / sim_button / sim_rotate. Operation tools auto-start the helper if needed, so calling this explicitly is optional.",
+    inputSchema: {
+      devices: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "Device names or UDIDs to attach to. Omit to auto-detect all booted simulators.",
+        ),
+    },
+  },
+  async ({ devices }) => {
+    const running = await isServerRunning();
+    if (running) return okText("serve-sim already running");
+    const r = await startServer(devices ?? []);
+    if (!r.ok) return errText(r.error);
+    return okText(JSON.stringify(r.value, null, 2));
+  },
+);
+
+server.registerTool(
+  "sim_serve_stop",
+  {
+    title: "Stop serve-sim helper",
+    description: "Kill running serve-sim helpers. Omit `device` to stop all.",
+    inputSchema: {
+      device: z
+        .string()
+        .optional()
+        .describe("Specific device name or UDID. Omit to stop all helpers."),
+    },
+  },
+  async ({ device }) => {
+    const r = await stopServer(device);
+    return r.ok ? okText("serve-sim stopped") : errText(r.error);
+  },
+);
+
+server.registerTool(
+  "sim_serve_status",
+  {
+    title: "Check serve-sim status",
+    description: "Returns true if at least one serve-sim helper is running.",
+    inputSchema: {},
+  },
+  async () => okText(JSON.stringify({ running: await isServerRunning() })),
 );
 
 server.registerTool(
