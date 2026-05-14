@@ -1,0 +1,207 @@
+#!/usr/bin/env node
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import {
+  button,
+  listBootedDevices,
+  listStreams,
+  memoryWarning,
+  openUrl,
+  rotate,
+  screenshot,
+  swipe,
+  tap,
+  type ButtonName,
+  type Orientation,
+} from "./sim.js";
+
+const server = new McpServer({
+  name: "serve-sim-mcp",
+  version: "0.1.0",
+});
+
+const udid = z
+  .string()
+  .optional()
+  .describe(
+    "Simulator UDID. Omit when only one simulator is booted. Use sim_list_devices to find UDIDs.",
+  );
+
+const okText = (msg: string) => ({
+  content: [{ type: "text" as const, text: msg }],
+});
+
+const errText = (msg: string) => ({
+  isError: true,
+  content: [{ type: "text" as const, text: msg }],
+});
+
+server.registerTool(
+  "sim_list_devices",
+  {
+    title: "List booted simulators",
+    description:
+      "Return UDID, name, and runtime for every currently-booted iOS simulator. Run this first when multiple simulators may be active.",
+    inputSchema: {},
+  },
+  async () => {
+    const r = await listBootedDevices();
+    if (!r.ok) return errText(r.error);
+    if (r.value.length === 0) return okText("No booted simulators.");
+    return okText(JSON.stringify(r.value, null, 2));
+  },
+);
+
+server.registerTool(
+  "sim_screenshot",
+  {
+    title: "Screenshot",
+    description:
+      "Capture the simulator screen as a PNG image. Returns the image inline so you can view the current state.",
+    inputSchema: { udid },
+  },
+  async ({ udid }) => {
+    const r = await screenshot(udid);
+    if (!r.ok) return errText(r.error);
+    return {
+      content: [
+        {
+          type: "image" as const,
+          data: r.value.base64,
+          mimeType: "image/png",
+        },
+        { type: "text" as const, text: `Saved to ${r.value.path}` },
+      ],
+    };
+  },
+);
+
+server.registerTool(
+  "sim_tap",
+  {
+    title: "Tap",
+    description:
+      "Tap at normalized screen coordinates (x and y are 0..1, origin top-left). Prefer this over sim_gesture for single taps.",
+    inputSchema: {
+      x: z.number().min(0).max(1).describe("Normalized X (0..1)"),
+      y: z.number().min(0).max(1).describe("Normalized Y (0..1)"),
+      udid,
+    },
+  },
+  async ({ x, y, udid }) => {
+    const r = await tap(x, y, udid);
+    return r.ok ? okText(`tap (${x}, ${y}) ok`) : errText(r.error);
+  },
+);
+
+server.registerTool(
+  "sim_swipe",
+  {
+    title: "Swipe",
+    description:
+      "Swipe between two normalized coordinates. Use for scrolling, dismissing, or dragging. Coordinates are 0..1.",
+    inputSchema: {
+      x1: z.number().min(0).max(1),
+      y1: z.number().min(0).max(1),
+      x2: z.number().min(0).max(1),
+      y2: z.number().min(0).max(1),
+      udid,
+    },
+  },
+  async ({ x1, y1, x2, y2, udid }) => {
+    const r = await swipe(x1, y1, x2, y2, udid);
+    return r.ok ? okText(`swipe (${x1},${y1}) → (${x2},${y2}) ok`) : errText(r.error);
+  },
+);
+
+server.registerTool(
+  "sim_button",
+  {
+    title: "Press hardware button",
+    description: "Press a hardware button (home, lock, side-button, siri, apple-pay, volume-up, volume-down).",
+    inputSchema: {
+      name: z.enum([
+        "home",
+        "lock",
+        "side-button",
+        "siri",
+        "apple-pay",
+        "volume-up",
+        "volume-down",
+      ]),
+      udid,
+    },
+  },
+  async ({ name, udid }) => {
+    const r = await button(name as ButtonName, udid);
+    return r.ok ? okText(`button ${name} ok`) : errText(r.error);
+  },
+);
+
+server.registerTool(
+  "sim_rotate",
+  {
+    title: "Rotate device",
+    description: "Rotate the simulator to a given orientation.",
+    inputSchema: {
+      orientation: z.enum([
+        "portrait",
+        "portrait_upside_down",
+        "landscape_left",
+        "landscape_right",
+      ]),
+      udid,
+    },
+  },
+  async ({ orientation, udid }) => {
+    const r = await rotate(orientation as Orientation, udid);
+    return r.ok ? okText(`rotate ${orientation} ok`) : errText(r.error);
+  },
+);
+
+server.registerTool(
+  "sim_open_url",
+  {
+    title: "Open URL / deep link",
+    description:
+      "Open a URL on the simulator (https://, app deep links, etc.). Faster than tapping through to a destination.",
+    inputSchema: {
+      url: z.string().url(),
+      udid,
+    },
+  },
+  async ({ url, udid }) => {
+    const r = await openUrl(url, udid);
+    return r.ok ? okText(`opened ${url}`) : errText(r.error);
+  },
+);
+
+server.registerTool(
+  "sim_memory_warning",
+  {
+    title: "Simulate memory warning",
+    description: "Trigger a low-memory warning on the simulator. Useful for verifying memory-pressure handling.",
+    inputSchema: { udid },
+  },
+  async ({ udid }) => {
+    const r = await memoryWarning(udid);
+    return r.ok ? okText("memory warning sent") : errText(r.error);
+  },
+);
+
+server.registerTool(
+  "sim_list_streams",
+  {
+    title: "List serve-sim streams",
+    description: "Show currently running serve-sim helpers / streams.",
+    inputSchema: {},
+  },
+  async () => {
+    const r = await listStreams();
+    return r.ok ? okText(r.value || "(no streams)") : errText(r.error);
+  },
+);
+
+const transport = new StdioServerTransport();
+await server.connect(transport);
