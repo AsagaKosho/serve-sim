@@ -1,6 +1,6 @@
 {
   "name": "@asagakosho/serve-sim-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MCP server that exposes serve-sim as agent-callable tools (screenshot, tap, swipe, button, open_url, list_devices, camera).",
   "license": "Apache-2.0",
   "type": "module",
