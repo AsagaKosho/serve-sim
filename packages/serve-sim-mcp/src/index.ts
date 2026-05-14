@@ -18,6 +18,10 @@ import {
   type ButtonName,
   type Orientation,
 } from "./sim.js";
+import { registerAppsTools } from "./tools/apps.js";
+import { registerCameraTools } from "./tools/camera.js";
+import { registerExtrasTools } from "./tools/extras.js";
+import { registerSystemTools } from "./tools/system.js";
 
 const server = new McpServer({
   name: "serve-sim-mcp",
@@ -257,6 +261,11 @@ server.registerTool(
     return r.ok ? okText(r.value || "(no streams)") : errText(r.error);
   },
 );
+
+registerAppsTools(server);
+registerSystemTools(server);
+registerCameraTools(server);
+registerExtrasTools(server);
 
 const transport = new StdioServerTransport();
 await server.connect(transport);

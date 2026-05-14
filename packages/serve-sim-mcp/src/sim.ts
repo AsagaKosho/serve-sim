@@ -38,12 +38,17 @@ function resolveServeSimBin(): string {
 
 const SERVE_SIM_BIN = resolveServeSimBin();
 
-async function run(
+export async function run(
   bin: string,
   args: string[],
+  opts: { input?: string; timeoutMs?: number } = {},
 ): Promise<Result<{ stdout: string; stderr: string }>> {
   try {
-    const { stdout, stderr } = await execa(bin, args, { reject: true });
+    const { stdout, stderr } = await execa(bin, args, {
+      reject: true,
+      input: opts.input,
+      timeout: opts.timeoutMs,
+    });
     return { ok: true, value: { stdout, stderr } };
   } catch (e) {
     const err = e as ExecaError;
@@ -53,7 +58,9 @@ async function run(
   }
 }
 
-const udidArgs = (udid?: string) => (udid ? ["-d", udid] : []);
+export const udidArgs = (udid?: string) => (udid ? ["-d", udid] : []);
+export const simctlTarget = (udid?: string) => udid ?? "booted";
+export { SERVE_SIM_BIN };
 
 const NO_SERVER_PATTERN = /No serve-sim server running/i;
 
@@ -94,7 +101,7 @@ export async function stopServer(device?: string): Promise<Result> {
   return r.ok ? { ok: true, value: undefined } : r;
 }
 
-async function runOp(args: string[]): Promise<Result> {
+export async function runOp(args: string[]): Promise<Result> {
   let r = await run(SERVE_SIM_BIN, args);
   if (!r.ok && NO_SERVER_PATTERN.test(r.error)) {
     const start = await startServer();
